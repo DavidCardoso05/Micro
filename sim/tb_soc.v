@@ -1,0 +1,63 @@
+`timescale 1ns / 1ps
+
+module tb_soc;
+
+    reg        clk = 0;
+    reg        rst = 1;
+    wire [3:0] led;
+
+    always #10 clk = ~clk;                       // 50 MHz
+
+    soc dut (.i_clk(clk), .i_rst(rst), .o_led(led));
+
+    integer n_fail = 0;
+    integer n_pass = 0;
+
+    task expect_led;
+        input [3:0] esperado;
+        input [8*30-1:0] nome;
+        integer t;
+        begin
+            t = 0;
+            while (led !== esperado && t < 200) begin
+                @(posedge clk); #1; t = t + 1;
+            end
+            if (led === esperado) begin
+                n_pass = n_pass + 1;  $display("PASS  %0s  led=%h", nome, led);
+            end else begin
+                n_fail = n_fail + 1;  $display("FAIL  %0s  led=%h esperado %h", nome, led, esperado);
+            end
+        end
+    endtask
+
+    initial begin
+        #1;
+        dut.u_imem.mem[0]  = 32'h20081000;   // addi $t0,$0,0x1000   (endereco dos LEDs)
+        dut.u_imem.mem[1]  = 32'h2009000A;   // addi $t1,$0,0xA
+        dut.u_imem.mem[2]  = 32'hAD090000;   // sw   $t1,0($t0)      LED = A
+        dut.u_imem.mem[3]  = 32'h200A0005;   // addi $t2,$0,5
+        dut.u_imem.mem[4]  = 32'hAC0A0010;   // sw   $t2,16($0)      RAM[4] = 5
+        dut.u_imem.mem[5]  = 32'h8C0B0010;   // lw   $t3,16($0)
+        dut.u_imem.mem[6]  = 32'hAD0B0000;   // sw   $t3,0($t0)      LED = 5
+        dut.u_imem.mem[7]  = 32'h8C0C0000;   // lw   $t4,0($0)       RAM[0] (deve ser 0)
+        dut.u_imem.mem[8]  = 32'hAD0C0000;   // sw   $t4,0($t0)      LED = 0
+        dut.u_imem.mem[9]  = 32'h8D0D0000;   // lw   $t5,0($t0)      le os LEDs (0)
+        dut.u_imem.mem[10] = 32'h21AD0003;   // addi $t5,$t5,3
+        dut.u_imem.mem[11] = 32'hAD0D0000;   // sw   $t5,0($t0)      LED = 3
+        dut.u_imem.mem[12] = 32'h0800000C;   // j 12 (fim)
+
+        repeat (3) @(posedge clk);
+        #1 rst = 0;
+
+        expect_led(4'hA, "sw para os LEDs");
+        expect_led(4'h5, "RAM: sw e lw");
+        expect_led(4'h0, "RAM[0] nao corrompida");
+        expect_led(4'h3, "lw dos LEDs");
+
+        $display("---- %0d passed, %0d failed ----", n_pass, n_fail);
+        if (n_fail == 0) $display("ALL TESTS PASSED");
+        else             $display("SOME TESTS FAILED");
+        $finish;
+    end
+
+endmodule
