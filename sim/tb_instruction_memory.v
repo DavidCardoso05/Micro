@@ -1,22 +1,22 @@
 `timescale 1ns / 1ps
 
-// Testbench da instruction_memory. A memoria e uma ROM combinacional (sem clock):
-// cada passo muda o endereco e, no fim dos 10 ns, o_instr ja mostra a palavra
-// correspondente. O conteudo vem de tb_instruction_memory.mem.
-
 module tb_instruction_memory;
     reg [31:0] addr;        // PC, endereco em bytes
     wire [31:0] instr;
 
-    instruction_memory #(
-        .INIT_FILE("tb_instruction_memory.mem")
-    ) u_imem (
+    instruction_memory u_imem (
         .i_addr(addr),
         .o_instr(instr)
     );
 
     initial begin
-        addr = 32'h0000_0000;
+        #1;
+        u_imem.mem[0]   = 32'h0800_0010;  // j main
+        u_imem.mem[1]   = 32'h401A_7000;  // mfc0 $k0, $14
+        u_imem.mem[2]   = 32'h4160_6020;  // ei
+        u_imem.mem[3]   = 32'h0340_0008;  // jr $k0
+        u_imem.mem[4]   = 32'h2008_0005;  // addi $8, $0, 5
+        u_imem.mem[511] = 32'hDEAD_BEEF;  // ultima palavra
 
         // ---------- palavras preenchidas no inicio ----------
         addr = 32'h0000_0000; #10;  // instr = 0800_0010 (j main)
