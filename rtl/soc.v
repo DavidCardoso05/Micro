@@ -4,14 +4,14 @@ module soc #(
     parameter PROGRAM = "program.mem"
 ) (
     input  wire       i_clk,
-    input  wire       i_rst,     // sincrono com i_clk, ativo a 1
+    input  wire       i_rst,     // synchronous with i_clk, active high
     output wire [3:0] o_led
 );
 
     // ---------- CPU ----------
     wire [31:0] pc, instr;
     wire [31:0] mem_addr, mem_wd, mem_rd;
-    wire        mem_en, mem_rw;          // mem_rw: 1 = leitura, 0 = escrita
+    wire        mem_en, mem_rw;          // mem_rw: 1 = read, 0 = write
 
     cpu u_cpu (
         .i_clk      (i_clk),
@@ -27,17 +27,17 @@ module soc #(
         .o_mem_rw   (mem_rw)
     );
 
-    // ---------- memoria de instrucoes ----------
+    // ---------- instruction memory ----------
     instruction_memory #(.INIT_FILE(PROGRAM)) u_imem (
         .i_addr  (pc),
         .o_instr (instr)
     );
 
-    // ---------- descodificacao de enderecos ----------
+    // ---------- address decoding ----------
     wire ram_sel = (mem_addr[31:11] == 21'd0);
     wire led_sel = (mem_addr[31:2]  == 30'h0000_0400);   // 0x0000_1000
 
-    // ---------- memoria de dados (so recebe acessos ao seu intervalo) ----------
+    // ---------- data memory (only receives accesses within its range) ----------
     wire [31:0] ram_rd;
     data_mem_subsystem u_dmem (
         .i_clk  (i_clk),
@@ -48,7 +48,7 @@ module soc #(
         .o_rd   (ram_rd)
     );
 
-    // ---------- registo dos LEDs ----------
+    // ---------- LED register ----------
     reg [3:0] led_r;
 
     always @(posedge i_clk) begin
@@ -60,7 +60,7 @@ module soc #(
 
     assign o_led = led_r;
 
-    // ---------- leitura de volta para o CPU ----------
+    // ---------- read-back to the CPU ----------
     assign mem_rd = led_sel ? {28'd0, led_r} : (ram_sel ? ram_rd : 32'd0);
 
 endmodule

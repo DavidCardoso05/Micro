@@ -3,7 +3,7 @@
 module data_mem_subsystem(
     input wire i_clk,
     input wire [31:0] i_addr, //from ALUResult
-    input wire [31:0] i_wd, //data to bre written
+    input wire [31:0] i_wd, //data to be written
     input wire i_en, //enables write and read
     input wire i_rw, // read -> 1; write -> 0
 
@@ -12,7 +12,7 @@ module data_mem_subsystem(
     wire [31:0] ram_rd; //word read from the data RAM
 
     //1 if addr is in the data RAM (0x0000 - 0x07FF)
-    wire dmem_sel = i_addr[31:11] == 11'b0 ?      1'b1 : 1'b0;
+    wire dmem_sel = i_addr[31:11] == 21'b0 ?      1'b1 : 1'b0;
 
     //1 if addr is in the MMIO page (0x1000 - 0x10FF)
     wire mmio_sel =  i_addr[31:8] == 24'h000010 ? 1'b1 : 1'b0;
@@ -32,7 +32,7 @@ module data_mem_subsystem(
 
     //read MUX, not yet implemented mmio registers
     always @(*) begin
-        o_rd = 32'h0; //default: unmapped adress reads 0
+        o_rd = 32'h0; //default: unmapped address reads 0
         if (dmem_sel)
             o_rd = ram_rd ; //data RAM
         else if (mmio_sel)
