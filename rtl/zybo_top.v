@@ -3,51 +3,58 @@
 module zybo_top #(
     parameter PROGRAM = "program.mem"
 ) (
-    input  wire       i_clk,       // 125 MHz, pino K17
-    input  wire       i_btn_rst,   // BTN0 = reset (ativo a 1)
-    output wire [3:0] o_led
+    input wire i_clk, // 125 MHz, pino K17
+    input wire i_btn_rst, // BTN0 = reset, ativo a 1
+    output wire [3:0] o_led // LD0..LD3
 );
 
-    // VCO = 125 x 8 = 1000 MHz; CLKOUT0 = 1000 / 20 = 50 MHz
-    wire clk_cpu, locked;
+    // ---------- fios internos ----------
+    wire clkfb; // feedback da MMCM (CLKFBOUT -> CLKFBIN)
+    wire clk_mmcm; // saida da MMCM, entra no BUFG
+    wire clk_cpu; // clock de 50 MHz do CPU (saida do BUFG)
+    wire locked; // 1 quando a MMCM esta estavel
 
-`ifdef SIM_BYPASS_MMCM
-    assign clk_cpu = i_clk;
-    assign locked  = 1'b1;
-`else
-    wire clkfb, clk_mmcm;
-
+    // ---------- MMCM: 125 MHz -> 50 MHz ----------
+    // VCO = 125 * 8 / 1 = 1000 MHz (tem de estar entre 600 e 1200)
+    // CLKOUT0 = 1000 / 20 = 50 MHz
     MMCME2_BASE #(
-        .BANDWIDTH        ("OPTIMIZED"),
-        .CLKIN1_PERIOD    (8.000),
-        .DIVCLK_DIVIDE    (1),
-        .CLKFBOUT_MULT_F  (8.000),
-        .CLKOUT0_DIVIDE_F (20.000)
+        .CLKIN1_PERIOD (8.000), // entrada de 125 MHz
+        .DIVCLK_DIVIDE (1), // D
+        .CLKFBOUT_MULT_F (8.000), // M
+        .CLKOUT0_DIVIDE_F (20.000) // O
     ) u_mmcm (
-        .CLKIN1   (i_clk),
-        .CLKFBIN  (clkfb),
+        .CLKIN1 (i_clk),
         .CLKFBOUT (clkfb),
-        .CLKOUT0  (clk_mmcm),
-        .LOCKED   (locked),
-        .PWRDWN   (1'b0),
-        .RST      (1'b0)
+        .CLKFBIN (clkfb),
+        .CLKOUT0 (clk_mmcm),
+        .LOCKED (locked),
+        .RST (1'b0), // nunca reinicia: o oscilador da placa e fixo
+        .PWRDWN (1'b0) // sempre ligada
     );
 
-    BUFG u_bufg_cpu (.I(clk_mmcm), .O(clk_cpu));
-`endif
+    // ---------- BUFG: clock para a rede global ----------
+    BUFG u_bufg_cpu (
+        .I (clk_mmcm),
+        .O (clk_cpu)
+    );
 
-    // reset: ativa a qualquer momento, liberta sincronizado com clk_cpu
-    wire       arst     = i_btn_rst | ~locked;
-    reg  [1:0] rst_sync = 2'b11;
+    // ---------- sincronizador de reset ----------
+    wire arst = i_btn_rst | ~locked;
 
-    always @(posedge clk_cpu or posedge arst) begin
-        if (arst) rst_sync <= 2'b11;
-        else      rst_sync <= {rst_sync[0], 1'b0};
+    // 2 flip-flops em cadeia: o 1.o pode ficar metaestavel, o 2.o sai limpo
+    // CPU arranca em reset logo apos configurar a FPGA
+    reg rst_ff1 = 1'b1;
+    reg rst_ff2 = 1'b1;
+
+    always @(posedge clk_cpu) begin
+        rst_ff1 <= arst;
+        rst_ff2 <= rst_ff1;
     end
 
+    // ---------- sistema: CPU + memorias + LEDs ----------
     soc #(.PROGRAM(PROGRAM)) u_soc (
         .i_clk (clk_cpu),
-        .i_rst (rst_sync[1]),
+        .i_rst (rst_ff2),
         .o_led (o_led)
     );
 
