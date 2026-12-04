@@ -1,0 +1,6 @@
+// text gerado por assembler.py a partir de test_zybo.asm
+20100000 // 0x0000 addi $s0, $zero, 0
+20111000 // 0x0004 addi $s1, $zero, 4096
+AE300000 // 0x0008 sw $s0, 0($s1)
+22100001 // 0x000C addi $s0, $s0, 1
+08000002 // 0x0010 j 0x8
