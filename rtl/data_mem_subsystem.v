@@ -39,27 +39,16 @@ module data_mem_subsystem #(
         .o_rd   (ram_rd)
     );
 
-    // ---------- debounce of the physical inputs ----------
-    wire [3:0] sw_clean, btn_clean;
-
-    debounce #(.WIDTH(4), .CNT_MAX(DB_CNT)) u_debounce_sw (
-        .i_clk (i_clk), .i_rst (i_rst), .i_in (i_sw),  .o_out (sw_clean)
-    );
-
-    debounce #(.WIDTH(4), .CNT_MAX(DB_CNT)) u_debounce_btn (
-        .i_clk (i_clk), .i_rst (i_rst), .i_in (i_btn), .o_out (btn_clean)
-    );
-
     // ---------- GPIO (LEDs, switches, buttons) ----------
-    gpio u_gpio (
+    gpio #(.DEBOUNCE_CNT(DB_CNT)) u_gpio (
         .i_clk  (i_clk),
         .i_rst  (i_rst),
         .i_en   (mmio_en),
         .i_rw   (i_rw),
-        .i_addr (i_addr),
+        .i_addr (i_addr[7:0]),
         .i_wd   (i_wd),
-        .i_sw   (sw_clean),
-        .i_btn  (btn_clean),
+        .i_sw   (i_sw), // raw pins
+        .i_btn  (i_btn), // raw pins
         .o_led  (o_led),
         .o_rd   (gpio_rd)
     );
