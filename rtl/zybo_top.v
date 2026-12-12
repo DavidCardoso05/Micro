@@ -1,10 +1,12 @@
 `timescale 1ns / 1ps
 
 module zybo_top #(
-    parameter PROGRAM = "program.mem"
+    parameter PROGRAM = "program.mem",
+    parameter DB_CNT  = 500_000 // debounce: 10 ms a 50 MHz
 ) (
     input wire i_clk, // 125 MHz, pino K17
-    input wire i_btn_rst, // BTN0 = reset, ativo a 1
+    input wire [3:0] i_sw, // SW0..SW3
+    input wire [3:0] i_btn, // BTN0..BTN3 (BTN0 tambem e o reset)
     output wire [3:0] o_led // LD0..LD3
 );
 
@@ -39,7 +41,7 @@ module zybo_top #(
     );
 
     // ---------- sincronizador de reset ----------
-    wire arst = i_btn_rst | ~locked;
+    wire arst = i_btn[0] | ~locked; // BTN0 = reset, ativo a 1
 
     // 2 flip-flops em cadeia: o 1.o pode ficar metaestavel, o 2.o sai limpo
     // CPU arranca em reset logo apos configurar a FPGA
@@ -52,9 +54,12 @@ module zybo_top #(
     end
 
     // ---------- sistema: CPU + memorias + LEDs ----------
-    soc #(.PROGRAM(PROGRAM)) u_soc (
+    // BTN0 so serve de reset: o software ve os botoes 1..3 (bit 0 fica a 0)
+    soc #(.PROGRAM(PROGRAM), .DB_CNT(DB_CNT)) u_soc (
         .i_clk (clk_cpu),
         .i_rst (rst_ff2),
+        .i_sw  (i_sw),
+        .i_btn ({i_btn[3:1], 1'b0}),
         .o_led (o_led)
     );
 
