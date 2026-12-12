@@ -13,7 +13,7 @@ module debounce #(
  genvar i;
 
     generate
-        for (i=0; i<WITH; i=i+1) begin: g_bit
+        for (i=0; i<WIDTH; i=i+1) begin: g_bit
             (* ASYNC_REG = "TRUE" *) reg sync1 = 1'b0;
             (* ASYNC_REG = "TRUE" *) reg sync2 = 1'b0;
             reg             stable = 1'b0;                 // valor limpo
@@ -35,8 +35,7 @@ module debounce #(
                 cnt    <= cnt + 1'b1;                  // diferente: conta
                 end
             end
-        end 
             assign o_out[i] = stable;
-
+        end
     endgenerate
 endmodule
