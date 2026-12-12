@@ -7,7 +7,8 @@ module tb_zybo_top;
 
     zybo_top # (.PROGRAM("tb_zybo_top.mem")) u_zybo_top(
         .i_clk(clk),
-        .i_btn_rst(btn_rst),
+        .i_sw(4'b0000),
+        .i_btn({3'b000, btn_rst}),   // BTN0 = reset
         .o_led(led)
     );
 
@@ -36,7 +37,8 @@ module tb_zybo_top;
         if (u_zybo_top.rst_ff2) begin
             exp_led = 0; //the program restarts after the reset
         end else if (u_zybo_top.u_soc.mem_en && !u_zybo_top.u_soc.mem_rw 
-        && u_zybo_top.u_soc.led_sel) begin
+        && u_zybo_top.u_soc.u_dmem.u_gpio.i_en
+        && u_zybo_top.u_soc.mem_addr[4:2] == 3'd0) begin   // escrita no registo dos LEDs
             #1; //led_r only changes after the posedge
             check( led === exp_led, "LEDs written");
             exp_led = exp_led + 1; 

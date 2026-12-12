@@ -1,10 +1,13 @@
 `timescale 1ns / 1ps
 
 module soc #(
-    parameter PROGRAM = "program.mem"
+    parameter PROGRAM = "program.mem",
+    parameter DB_CNT  = 500_000           // debounce: 10 ms a 50 MHz
 ) (
     input  wire       i_clk,
     input  wire       i_rst,     // synchronous with i_clk, active high
+    input  wire [3:0] i_sw,      // switches
+    input  wire [3:0] i_btn,     // buttons
     output wire [3:0] o_led
 );
 
@@ -33,34 +36,18 @@ module soc #(
         .o_instr (instr)
     );
 
-    // ---------- address decoding ----------
-    wire ram_sel = (mem_addr[31:11] == 21'd0);
-    wire led_sel = (mem_addr[31:2]  == 30'h0000_0400);   // 0x0000_1000
-
-    // ---------- data memory (only receives accesses within its range) ----------
-    wire [31:0] ram_rd;
-    data_mem_subsystem u_dmem (
+    // ---------- data memory subsystem (RAM + debounce + GPIO + read MUX) ----------
+    data_mem_subsystem #(.DB_CNT(DB_CNT)) u_dmem (
         .i_clk  (i_clk),
+        .i_rst  (i_rst),
         .i_addr (mem_addr),
         .i_wd   (mem_wd),
-        .i_en   (mem_en & ram_sel),
+        .i_en   (mem_en),
         .i_rw   (mem_rw),
-        .o_rd   (ram_rd)
+        .i_sw   (i_sw),
+        .i_btn  (i_btn),
+        .o_led  (o_led),
+        .o_rd   (mem_rd)
     );
-
-    // ---------- LED register ----------
-    reg [3:0] led_r;
-
-    always @(posedge i_clk) begin
-        if (i_rst)
-            led_r <= 4'b0000;
-        else if (mem_en & ~mem_rw & led_sel)
-            led_r <= mem_wd[3:0];
-    end
-
-    assign o_led = led_r;
-
-    // ---------- read-back to the CPU ----------
-    assign mem_rd = led_sel ? {28'd0, led_r} : (ram_sel ? ram_rd : 32'd0);
 
 endmodule
