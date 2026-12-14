@@ -15,14 +15,16 @@ module soc #(
     wire [31:0] pc, instr;
     wire [31:0] mem_addr, mem_wd, mem_rd;
     wire        mem_en, mem_rw;          // mem_rw: 1 = read, 0 = write
+    wire        irq;                     // interrupt request (irq_ctrl -> CPU)
+    wire [1:0]  irq_id;                  // vector number (irq_ctrl -> CPU)
 
     cpu u_cpu (
         .i_clk      (i_clk),
         .i_rst      (i_rst),
         .i_instr    (instr),
         .i_mem_rd   (mem_rd),
-        .i_irq      (1'b0),
-        .i_irq_id   (2'd0),
+        .i_irq      (irq),
+        .i_irq_id   (irq_id),
         .o_pc       (pc),
         .o_mem_addr (mem_addr),
         .o_mem_wd   (mem_wd),
@@ -36,7 +38,7 @@ module soc #(
         .o_instr (instr)
     );
 
-    // ---------- data memory subsystem (RAM + debounce + GPIO + read MUX) ----------
+    // data memory subsystem (RAM + GPIO + irq_ctrl + read MUX) ----------
     data_mem_subsystem #(.DB_CNT(DB_CNT)) u_dmem (
         .i_clk  (i_clk),
         .i_rst  (i_rst),
@@ -47,6 +49,8 @@ module soc #(
         .i_sw   (i_sw),
         .i_btn  (i_btn),
         .o_led  (o_led),
+        .o_irq    (irq),
+        .o_irq_id (irq_id),
         .o_rd   (mem_rd)
     );
 
